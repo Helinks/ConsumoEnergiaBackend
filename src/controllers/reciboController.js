@@ -358,18 +358,17 @@ const editarConsumo = async (req, res) => {
     `;
     const updateReciboQuery = 'UPDATE recibo SET kwConsumidos = ?, precioKw = ?, precioEnergiaConsumida = ?, precioAseo = ?, precioTotal = ?, fechaActualizacion = ? WHERE idRecibo = ?';
     const reciboValues = [numKwConsumidos, precioKw, numPrecioEnergia, numPrecioAseo, precioTotal, fechaActualizacion, targetId];
-    const deleteConsumoQuery = "DELETE FROM consumo WHERE Recibo_idRecibo = ?";
+    const updateConsumoQuery = 'UPDATE consumo SET kw = ?, precioConsumo = ?, precioAseo = ?, precioConsumoFinal = ?, fechaActualizacion = ? WHERE idConsumo = ?';
     const insertQuery = "INSERT INTO consumo(Recibo_idRecibo, Apartamento_idApartamento, kw, precioConsumo, precioAseo, precioConsumoFinal, fechaCreacion, fechaActualizacion,idResponsable) VALUES (?,?,?,?,?,?,?,?,?)";
 
-    // La actualización del recibo y el borrado/reinserción de sus consumos
-    // se ejecutan en una sola transacción para no dejar datos a medias.
+    // El recibo y sus consumos se actualizan en la misma transacción.
     let connection;
 
     try {
         connection = await pool.getConnection();
         await connection.beginTransaction();
 
-        const [ultimoRecibo] = await connection.query('SELECT idRecibo FROM recibo WHERE (borrado = 0 OR borrado IS NULL) ORDER BY idRecibo DESC LIMIT 1');
+        const [ultimoRecibo] = await connection.query('SELECT idRecibo FROM recibo WHERE (borrado = 0 OR borrado IS NULL) ORDER BY idRecibo DESC LIMIT 1 FOR UPDATE');
         if (ultimoRecibo.length === 0) {
             await connection.rollback();
             connection.release();
@@ -384,7 +383,7 @@ const editarConsumo = async (req, res) => {
         }
 
         const consumosExistentesQuery = `
-            SELECT c.idConsumo, c.Apartamento_idApartamento AS idApartamento, c.idResponsable, c.fechaCreacion,
+            SELECT c.idConsumo, c.Apartamento_idApartamento AS idApartamento,
                    COALESCE(a.descripcion, CONCAT('Apartamento ', c.Apartamento_idApartamento)) AS descripcion,
                    COALESCE(r.idRol, 2) AS idRol
             FROM consumo c
@@ -471,13 +470,10 @@ const editarConsumo = async (req, res) => {
             });
         }
 
-        await connection.query(deleteConsumoQuery, [targetId]);
-
         const duenosCount = apartments.filter(a => a.idRol !== 2).length || 1;
         const kwRestante = Math.max(0, numKwConsumidos - tenantKwSum);
         const kwPorDueno = kwRestante / duenosCount;
 
-        const insertPromises = [];
         let tenantIdx = 0;
         for (let i = 0; i < totalFilas; i++) {
             const apt = apartments[i];
@@ -495,14 +491,18 @@ const editarConsumo = async (req, res) => {
             const precioConsumo = precioKw * kwConsumido;
             const aseo = numPrecioAseo / totalFilas;
             const precioFinal = precioConsumo + aseo;
-            const now = new Date();
-            const fechaCreacionOriginal = apt.fechaCreacion ? new Date(apt.fechaCreacion) : now;
-
-            const values = [targetId, apt.idApartamento, kwParaDb, precioConsumo, aseo, precioFinal, fechaCreacionOriginal, now, apt.idResponsable];
-            insertPromises.push(connection.query(insertQuery, values));
+            if (existingConsumos.length > 0) {
+                await connection.query(updateConsumoQuery, [
+                    kwParaDb, precioConsumo, aseo, precioFinal, fechaActualizacion, apt.idConsumo
+                ]);
+            } else {
+                // Los recibos antiguos sin consumos aún pueden completar su desglose.
+                await connection.query(insertQuery, [
+                    targetId, apt.idApartamento, kwParaDb, precioConsumo, aseo, precioFinal,
+                    fechaActualizacion, fechaActualizacion, apt.idResponsable
+                ]);
+            }
         }
-
-        await Promise.all(insertPromises);
 
         await connection.commit();
 

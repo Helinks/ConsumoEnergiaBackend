@@ -51,6 +51,7 @@ app.get('/', (req, res) => {
 
 const apiKeyMiddleware = require('./src/middlewares/auth');
 const reciboRoutes = require('./src/routes/reciboRoutes');
+const gasRoutes = require('./src/routes/gasRoutes');
 const responsableRoutes = require ('./src/routes/responsableRoutes');
 const apartamentoRoutes = require ('./src/routes/apartamentoRoutes');
 
@@ -58,6 +59,7 @@ const apartamentoRoutes = require ('./src/routes/apartamentoRoutes');
 app.use('/api', apiKeyMiddleware);
 
 app.use('/api/recibos', reciboRoutes);
+app.use('/api/recibos-gas', gasRoutes);
 app.use('/api/responsables', responsableRoutes);
 app.use('/api/apartamentos', apartamentoRoutes);
 
