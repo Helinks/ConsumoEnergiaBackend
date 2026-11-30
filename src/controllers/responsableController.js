@@ -1,5 +1,6 @@
 const pool = require("../config/database");
 const { responderError } = require("../utils/dbError");
+const { esIdEntero } = require('../utils/idEntero');
 
 const consultarResponsables = async (req, res) => {
     const consultarQuery = "SELECT * FROM responsable WHERE idResponsable > 0";
@@ -15,10 +16,13 @@ const consultarResponsables = async (req, res) => {
 };
 
 const crearResponsable = async (req, res) => {
-    const { nombres } = req.body;
+    const { nombres, idRol: rol } = req.body;
     // En esta pantalla se registran inquilinos (rol 2). Si se envía
     // idRol explícitamente se respeta (1 = Dueño, 2 = Inquilino).
-    const idRol = Number(req.body.idRol) || 2;
+    if (rol != null && rol !== '' && !esIdEntero(rol, 0)) {
+        return res.status(400).json({ error: 'El identificador del rol debe ser un entero válido.' });
+    }
+    const idRol = Number(rol) || 2;
 
     if (!nombres) {
         return res.status(400).json({ error: "Faltan datos" })
@@ -52,6 +56,9 @@ const editarResponsable = async (req, res) => {
 
     if (!id || !nombres || !idEstado) {
         return res.status(400).json({ error: "Faltan datos" })
+    }
+    if (!esIdEntero(id) || !esIdEntero(idEstado)) {
+        return res.status(400).json({ error: 'Los identificadores del responsable y del estado deben ser enteros válidos.' });
     }
 
     const fechaActualizacion = new Date();
