@@ -3,8 +3,6 @@ const express = require('express');
 const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(express.json());
-
 // Middleware de CORS
 // Por defecto se permite CUALQUIER origen ("*") para que casi cualquier
 // frontend (local, Vercel, Netlify, etc.) pueda conectarse al backend.
@@ -45,6 +43,27 @@ app.use((req, res, next) => {
     next();
 });
 
+const limitePeticionesApi = 10;
+let peticionesApiActivas = 0;
+
+app.use('/api', (req, res, next) => {
+    if (peticionesApiActivas >= limitePeticionesApi) {
+        return res.status(503).json({ error: 'La API está ocupada. Intente de nuevo en unos segundos.' });
+    }
+
+    peticionesApiActivas++;
+    const liberarCupo = () => {
+        res.removeListener('finish', liberarCupo);
+        res.removeListener('close', liberarCupo);
+        peticionesApiActivas--;
+    };
+    res.once('finish', liberarCupo);
+    res.once('close', liberarCupo);
+    next();
+});
+
+app.use(express.json());
+
 app.get('/', (req, res) => {
     res.send("hola mundo, este es mi backend en express!")
 })
@@ -57,6 +76,20 @@ const apartamentoRoutes = require ('./src/routes/apartamentoRoutes');
 
 // Proteger todas las rutas bajo /api con API Key
 app.use('/api', apiKeyMiddleware);
+
+app.get('/api/historial/cambios', async (req, res) => {
+    const cursor = req.query.cursor ?? '0';
+    if (typeof cursor !== 'string' || !/^\d{1,20}$/.test(cursor)) return res.sendStatus(400);
+    try {
+        const [rows] = await require('./src/config/database').execute(
+            'SELECT tipo, recibo, eliminado, CAST(revision AS CHAR) AS `cursor` FROM historial_cambio WHERE revision > CAST(? AS UNSIGNED) ORDER BY revision LIMIT 51',
+            [cursor]
+        );
+        res.json({ cambios: rows.slice(0, 50), mas: rows.length > 50 });
+    } catch {
+        res.status(503).json({error: 'Sincronización temporalmente no disponible.'});
+    }
+});
 
 app.use('/api/recibos', reciboRoutes);
 app.use('/api/recibos-gas', gasRoutes);

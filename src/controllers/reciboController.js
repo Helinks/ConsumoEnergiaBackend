@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const { responderError } = require('../utils/dbError');
+const { esIdEntero } = require('../utils/idEntero');
 
 
 const consultarRecibos = async (req, res) => {
@@ -170,10 +171,13 @@ const crearRecibo = async (req, res, next) => {
 };
 
 const editarRecibo = async (req, res) => {
-    const targetId = req.params.id || req.body.id;
+    const targetId = req.params.id || req.body?.id;
 
     if (!targetId) {
         return res.status(400).json({ error: 'Falta el identificador del recibo.' });
+    }
+    if (!esIdEntero(targetId)) {
+        return res.status(400).json({ error: 'El identificador del recibo debe ser un entero válido.' });
     }
 
     const { kwConsumidos, precioEnergiaConsumida, precioAseo } = req.body;
@@ -314,10 +318,13 @@ const editarRecibo = async (req, res) => {
 };
 
 const editarConsumo = async (req, res) => {
-    const targetId = req.params.id || req.body.id;
+    const targetId = req.params.id || req.body?.id;
 
     if (!targetId) {
         return res.status(400).json({ error: 'Falta el identificador del recibo.' });
+    }
+    if (!esIdEntero(targetId)) {
+        return res.status(400).json({ error: 'El identificador del recibo debe ser un entero válido.' });
     }
 
     const { kwConsumidos, precioEnergiaConsumida, precioAseo, numeroContador, lecturas } = req.body;
@@ -527,10 +534,13 @@ const editarConsumo = async (req, res) => {
 };
 
 const borrarRecibo = async (req, res) => {
-    const targetId = req.params.id || req.body.id;
+    const targetId = req.params.id || req.body?.id;
 
     if (!targetId) {
         return res.status(400).json({ error: 'Falta el identificador del recibo.' });
+    }
+    if (!esIdEntero(targetId)) {
+        return res.status(400).json({ error: 'El identificador del recibo debe ser un entero válido.' });
     }
 
     let connection;
@@ -581,6 +591,9 @@ const borrarRecibo = async (req, res) => {
 
 const consultarReciboPorId = async (req, res) => {
     const { id } = req.params;
+    if (!esIdEntero(id)) {
+        return res.status(400).json({ error: 'El identificador del recibo debe ser un entero válido.' });
+    }
     const query = "SELECT * FROM recibo WHERE idRecibo = ? AND (borrado = 0 OR borrado IS NULL)";
 
     try {
@@ -598,6 +611,9 @@ const consultarReciboPorId = async (req, res) => {
 
 const consultarConsumosDeRecibo = async (req, res) => {
     const { id } = req.params;
+    if (!esIdEntero(id)) {
+        return res.status(400).json({ error: 'El identificador del recibo debe ser un entero válido.' });
+    }
     const query = `
         SELECT c.*, 
             COALESCE(a.descripcion, CONCAT('Apartamento ', c.Apartamento_idApartamento)) AS apartamento_descripcion, 

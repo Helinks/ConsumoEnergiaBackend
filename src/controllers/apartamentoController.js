@@ -1,5 +1,6 @@
 const pool = require("../config/database")
 const { responderError } = require("../utils/dbError")
+const { esIdEntero } = require('../utils/idEntero');
 
 const consultarApartamentos = async (req,res) =>{
     const consultarQuery = "SELECT * FROM apartamento a INNER JOIN responsable r ON a.Responsable_idResponsable = r.idResponsable WHERE (a.borrado = 0 OR a.borrado IS NULL) ORDER BY a.idApartamento ASC";
@@ -48,6 +49,9 @@ const crearApartamento = async (req, res) => {
         return res.status(400).json({ error: 'Faltan datos requeridos.' });
     }
 
+    if (idResponsable != null && !esIdEntero(idResponsable, 0)) {
+        return res.status(400).json({ error: 'El identificador del responsable debe ser un entero válido.' });
+    }
 
     const fechaCreacion = new Date();
     const fechaActualizacion = new Date();
@@ -79,6 +83,9 @@ const editarApartamento = async (req, res) => {
         return res.status(400).json({ error: 'Faltan datos requeridos.' });
     }
 
+    if (!esIdEntero(id) || (idResponsable != null && !esIdEntero(idResponsable, 0))) {
+        return res.status(400).json({ error: 'Los identificadores del apartamento y del responsable deben ser enteros válidos.' });
+    }
 
     const fechaActualizacion = new Date();
     const insertQuery = 'UPDATE apartamento SET Responsable_idResponsable = ?, descripcion= ?, fechaActualizacion = ? WHERE idApartamento = ?';
@@ -103,10 +110,13 @@ const editarApartamento = async (req, res) => {
 };
 
 const borrarApartamento = async (req, res) => {
-    const id = req.params.id || req.body.id;
+    const id = req.params.id || req.body?.id;
 
     if(!id){
         return res.status(400).json({error: "Faltan datos"})
+    }
+    if (!esIdEntero(id)) {
+        return res.status(400).json({ error: 'El identificador del apartamento debe ser un entero válido.' });
     }
     const fechaActualizacion = new Date();
     const updateQuery = 'UPDATE apartamento SET borrado = 1, fechaActualizacion = ? WHERE idApartamento = ?';
