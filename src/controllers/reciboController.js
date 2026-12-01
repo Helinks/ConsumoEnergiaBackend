@@ -1,3 +1,4 @@
+const registrarCambio = require('../utils/registrarCambio');
 const pool = require('../config/database');
 const { responderError } = require('../utils/dbError');
 const { esIdEntero } = require('../utils/idEntero');
@@ -294,6 +295,7 @@ const editarRecibo = async (req, res) => {
             }
         }
 
+        await registrarCambio(connection, 'energia', targetId);
         await connection.commit();
 
         res.status(200).json({
@@ -511,6 +513,7 @@ const editarConsumo = async (req, res) => {
             }
         }
 
+        await registrarCambio(connection, 'energia', targetId);
         await connection.commit();
 
         res.status(200).json({
@@ -567,6 +570,7 @@ const borrarRecibo = async (req, res) => {
         const fechaActualizacion = new Date();
         await connection.query('UPDATE recibo SET borrado = 1, fechaActualizacion = ? WHERE idRecibo = ?', [fechaActualizacion, targetId]);
 
+        await registrarCambio(connection, 'energia', targetId, true);
         await connection.commit();
 
         res.status(200).json({
