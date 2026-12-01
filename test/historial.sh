@@ -33,7 +33,17 @@ const assert=require('node:assert/strict');
  const headers={'x-api-key':process.env.APP_API_KEY};
  assert.equal((await fetch(url)).status,401);
  assert.equal((await fetch(url+'?cursor=abc',{headers})).status,400);
- for (let i=2;i<=65;i++) await pool.execute('INSERT INTO recibogas VALUES(?,0)',[i]);
+ const registrarCambio = require('./src/utils/registrarCambio');
+ const conexion = await pool.getConnection();
+ try {
+   await conexion.beginTransaction();
+   for (let i=1;i<=65;i++) await registrarCambio(conexion,'gas',i);
+   await registrarCambio(conexion,'energia',1,true);
+   await conexion.commit();
+   await conexion.beginTransaction();
+   await registrarCambio(conexion,'gas',66);
+   await conexion.rollback();
+ } finally { conexion.release(); }
  let cursor='0',count=0;
  for (;;) {
  const res=await fetch(url+'?cursor='+cursor,{headers});

@@ -1,3 +1,4 @@
+const registrarCambio = require('../utils/registrarCambio');
 const pool = require('../config/database');
 const { responderError } = require('../utils/dbError');
 
@@ -189,6 +190,7 @@ const crearReciboGas = manejar(async (req, res) => {
             consumos.flatMap(cargo => [idReciboGas, cargo.idApartamento, cargo.idResponsable,
                 cargo.cantidadHabitantes, cargo.precioConsumo])
         );
+        await registrarCambio(conexion, 'gas', idReciboGas);
         return prepararRespuestaGuardado(conexion, idReciboGas, precio, consumos);
     });
     res.location(req.baseUrl + '/' + recibo.idReciboGas).status(201).json(recibo);
@@ -259,7 +261,9 @@ const actualizarReciboGas = manejar(async (req, res) => {
         if (guardados.length !== habitantes.size || guardados.some(fila => !habitantes.has(fila.idApartamento))) {
             rechazar(400, 'La edición debe conservar exactamente los apartamentos registrados.');
         }
-        return guardarReparto(conexion, idReciboGas, centavos, habitantes, guardados);
+        const actualizado = await guardarReparto(conexion, idReciboGas, centavos, habitantes, guardados);
+        await registrarCambio(conexion, 'gas', idReciboGas);
+        return actualizado;
     });
     res.json(recibo);
 });
@@ -273,6 +277,7 @@ const eliminarReciboGas = manejar(async (req, res) => {
             [req.idReciboGas]
         );
         if (resultado.affectedRows === 0) rechazar(404, 'Recibo de gas no encontrado.');
+        await registrarCambio(conexion, 'gas', req.idReciboGas, true);
     });
     res.status(204).end();
 });

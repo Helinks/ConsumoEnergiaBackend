@@ -1,3 +1,4 @@
+const registrarCambio = require('../utils/registrarCambio');
 const { responderError } = require('../utils/dbError');
 
 const crearConsumo = async (req, res) => {
@@ -84,6 +85,7 @@ const crearConsumo = async (req, res) => {
 
         // Solo se confirma cuando el recibo y todos los consumos se
         // insertaron correctamente.
+        await registrarCambio(connection, 'energia', reciboId);
         await connection.commit();
 
         res.status(201).json({

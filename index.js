@@ -64,9 +64,7 @@ app.use('/api', (req, res, next) => {
 
 app.use(express.json());
 
-app.get('/', (req, res) => {
-    res.send("hola mundo, este es mi backend en express!")
-})
+app.use('/', require('./src/routes/inicioRoutes'));
 
 const apiKeyMiddleware = require('./src/middlewares/auth');
 const reciboRoutes = require('./src/routes/reciboRoutes');
@@ -77,19 +75,7 @@ const apartamentoRoutes = require ('./src/routes/apartamentoRoutes');
 // Proteger todas las rutas bajo /api con API Key
 app.use('/api', apiKeyMiddleware);
 
-app.get('/api/historial/cambios', async (req, res) => {
-    const cursor = req.query.cursor ?? '0';
-    if (typeof cursor !== 'string' || !/^\d{1,20}$/.test(cursor)) return res.sendStatus(400);
-    try {
-        const [rows] = await require('./src/config/database').execute(
-            'SELECT tipo, recibo, eliminado, CAST(revision AS CHAR) AS `cursor` FROM historial_cambio WHERE revision > CAST(? AS UNSIGNED) ORDER BY revision LIMIT 51',
-            [cursor]
-        );
-        res.json({ cambios: rows.slice(0, 50), mas: rows.length > 50 });
-    } catch {
-        res.status(503).json({error: 'Sincronización temporalmente no disponible.'});
-    }
-});
+app.use('/api/historial', require('./src/routes/historialRoutes'));
 
 app.use('/api/recibos', reciboRoutes);
 app.use('/api/recibos-gas', gasRoutes);
